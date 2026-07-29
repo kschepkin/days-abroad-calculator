@@ -20,7 +20,8 @@
     -webkit-font-smoothing: antialiased;
   }
   .wrap { max-width: 960px; margin: 0 auto; }
-  h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 4px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 4px; }
+  h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
   .sub { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
 
   .panel {
@@ -48,7 +49,9 @@
   button.ghost:hover { color: #d33; opacity: 1; }
   button.icon {
     width: 28px; height: 28px; padding: 0; font-size: 18px; line-height: 1; border-radius: 8px; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
   }
+  button.icon svg { width: 16px; height: 16px; }
 
   #trips { display: grid; gap: 8px; }
   .trip { display: flex; gap: 6px; align-items: center; }
@@ -91,6 +94,31 @@
     .panel { padding: 14px; border-radius: 12px; }
   }
 
+  /* Печать: всё на один лист A4. Размеры фиксированные (мм/pt), а не clamp+vw —
+     в печати vw считается от страницы и даёт непредсказуемый масштаб. */
+  @page { size: A4 portrait; margin: 12mm; }
+  @media print {
+    :root { --bg: #fff; --card: #fff; --ink: #000; --muted: #666; --line: #bbb; --accent: #000; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; padding: 0; font-size: 9pt; }
+    .wrap { max-width: none; }
+    #print, #add, .trip .ghost, .sub, .empty-hint { display: none; }
+    .panel { box-shadow: none; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px;
+      break-inside: avoid; page-break-inside: avoid; }
+    .panel h2 { margin-bottom: 6px; font-size: 8pt; }
+    h1 { font-size: 14pt; }
+    .head { margin-bottom: 8px; }
+    #trips { gap: 3px; }
+    .trip input[type=date] { padding: 2px 4px; font-size: 8pt; }
+    .months { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5mm 4mm; }
+    .month h3 { font-size: 8pt; margin-bottom: 3px; }
+    .dow { display: none; }
+    .grid { gap: 1px; }
+    .day { border-radius: 1px; }
+    .stat .num { font-size: 16pt; }
+    .stat .cap { font-size: 8pt; }
+  }
+
   @media (prefers-color-scheme: dark) {
     :root { --bg: #0e0f12; --card: #17191e; --ink: #e9ebef; --muted: #878d97; --line: #2a2e36; --accent: #e9ebef; }
     select, input[type=date], .day { background: #17191e; }
@@ -102,7 +130,14 @@
 <body>
 <div class="wrap">
 
-  <h1>Расчёт дней вне страны</h1>
+  <div class="head">
+    <h1>Расчёт дней вне страны</h1>
+    <button id="print" class="icon" title="Распечатать" aria-label="Распечатать">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>
+      </svg>
+    </button>
+  </div>
   <p class="sub">Отметьте поездки — календарь покажет дни за пределами страны.</p>
 
   <div class="panel">
@@ -255,6 +290,7 @@ document.getElementById('year').addEventListener('change', e => {
   update();
 });
 document.getElementById('add').addEventListener('click', () => { addTrip(); update(); });
+document.getElementById('print').addEventListener('click', () => window.print());
 
 (saved?.trips || []).forEach(addTrip);
 update();

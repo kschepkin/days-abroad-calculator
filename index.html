@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дни вне страны</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #fff;
+    --ink: #16181d;
+    --muted: #8a8f98;
+    --line: #e3e6ea;
+    --accent: #16181d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    margin: 0; padding: 32px 24px 64px; background: var(--bg); color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(16,18,29,.04);
+  }
+  .panel h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+  input, select, button { font: inherit; color: inherit; }
+  select, input[type=date] {
+    background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
+    transition: border-color .15s;
+  }
+  select:focus, input[type=date]:focus { outline: none; border-color: var(--accent); }
+
+  button {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    padding: 8px 14px; cursor: pointer; font-weight: 550; transition: opacity .15s;
+  }
+  button:hover { opacity: .85; }
+  button.ghost {
+    background: transparent; color: var(--muted); padding: 2px 6px; font-size: 15px; line-height: 1;
+  }
+  button.ghost:hover { color: #d33; opacity: 1; }
+  button.icon {
+    width: 28px; height: 28px; padding: 0; font-size: 18px; line-height: 1; border-radius: 8px; flex: 0 0 auto;
+  }
+
+  #trips { display: grid; gap: 8px; }
+  .trip { display: flex; gap: 6px; align-items: center; }
+  .trip input[type=date] { flex: 1 1 0; min-width: 0; }
+  .trip .sep { color: var(--muted); flex: 0 0 auto; }
+  .trip .len { color: var(--muted); font-size: 13px; white-space: nowrap; flex: 0 0 auto; min-width: 52px; text-align: right; }
+  .empty-hint { color: var(--muted); font-size: 14px; margin: 0; }
+  @media (max-width: 440px) {
+    .trip input[type=date] { padding: 6px 6px; font-size: 13px; }
+    .trip .len { display: none; }
+  }
+
+  /* 6 месяцев в строке; узкий экран — 4 (3 строки), дальше квадратики просто мельчают.
+     minmax(0,…) обязателен: иначе подписи дней задают min-width и сетка вылезает за край */
+  .months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 1.4vw, 18px); }
+  @media (max-width: 900px) { .months { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .month { min-width: 0; }
+  .month h3 { font-size: clamp(10px, 1.3vw, 13px); font-weight: 600; margin: 0 0 6px; text-transform: capitalize;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(1px, .3vw, 3px); }
+  .dow { font-size: clamp(7px, .9vw, 10px); color: var(--muted); text-align: center; padding-bottom: 2px;
+    min-width: 0; overflow: hidden; }
+  /* на узких экранах подписи дней всё равно нечитаемы — убираем, чтобы не распирали сетку */
+  @media (max-width: 560px) { .dow { display: none; } }
+  .day {
+    aspect-ratio: 1; border: 1px solid var(--line); border-radius: clamp(2px, .4vw, 4px); background: #fff;
+    transition: background .12s, border-color .12s;
+  }
+  .day.out { background: var(--accent); border-color: var(--accent); }
+  .day.empty { border: none; background: none; }
+
+  .totals { display: flex; gap: 28px; flex-wrap: wrap; align-items: baseline; }
+  .stat .num { font-size: 26px; font-weight: 650; letter-spacing: -.02em; }
+  .stat .cap { color: var(--muted); font-size: 13px; }
+  .bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 14px; }
+  .bar > div { height: 100%; background: var(--accent); }
+
+  @media (max-width: 560px) {
+    body { padding: 20px 12px 40px; }
+    .panel { padding: 14px; border-radius: 12px; }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e0f12; --card: #17191e; --ink: #e9ebef; --muted: #878d97; --line: #2a2e36; --accent: #e9ebef; }
+    select, input[type=date], .day { background: #17191e; }
+    button { color: #16181d; }
+    input[type=date] { color-scheme: dark; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Расчёт дней вне страны</h1>
+  <p class="sub">Отметьте поездки — календарь покажет дни за пределами страны.</p>
+
+  <div class="panel">
+    <h2>Год</h2>
+    <select id="year"></select>
+  </div>
+
+  <div class="panel">
+    <h2>Поездки <button id="add" class="icon" title="Добавить поездку">+</button></h2>
+    <div id="trips"></div>
+    <p class="empty-hint" id="hint">Поездок пока нет — добавьте через «+».</p>
+  </div>
+
+  <div class="panel">
+    <h2>Календарь</h2>
+    <div class="months" id="calendar"></div>
+  </div>
+
+  <div class="panel">
+    <div class="totals">
+      <div class="stat"><div class="num" id="inside">—</div><div class="cap">дней в стране</div></div>
+      <div class="stat"><div class="num" id="outside">—</div><div class="cap">дней за пределами страны</div></div>
+    </div>
+    <div class="bar"><div id="bar"></div></div>
+  </div>
+
+</div>
+
+<script>
+const MONTHS = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const DOW = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const DAY_MS = 86400000;
+const YEARS_AROUND = 5;
+const STORAGE_KEY = 'uncal.v1';
+
+const iso = d => d.toISOString().slice(0, 10);
+const pad = n => String(n).padStart(2, '0');
+
+// Дни поездки, попадающие в выбранный год (границы включительно)
+function tripDays(start, end, year) {
+  const days = new Set();
+  if (!start || !end || start > end) return days;
+  const from = start < `${year}-01-01` ? `${year}-01-01` : start;
+  const to = end > `${year}-12-31` ? `${year}-12-31` : end;
+  if (from > to) return days;
+  for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += DAY_MS) {
+    days.add(iso(new Date(t)));
+  }
+  return days;
+}
+
+function outsideDays(trips, year) {
+  const all = new Set();
+  for (const t of trips) for (const d of tripDays(t.start, t.end, year)) all.add(d);
+  return all;
+}
+
+const daysInYear = year => (new Date(Date.UTC(year, 11, 31)) - new Date(Date.UTC(year, 0, 1))) / DAY_MS + 1;
+
+function renderCalendar(year, out) {
+  document.getElementById('calendar').innerHTML = MONTHS.map((name, m) => {
+    const shift = (new Date(Date.UTC(year, m, 1)).getUTCDay() + 6) % 7; // понедельник — первый
+    const len = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+    const cells = [];
+    for (let i = 0; i < shift; i++) cells.push('<div class="day empty"></div>');
+    for (let d = 1; d <= len; d++) {
+      const key = `${year}-${pad(m + 1)}-${pad(d)}`;
+      cells.push(`<div class="day${out.has(key) ? ' out' : ''}" title="${key}"></div>`);
+    }
+    return `<div class="month"><h3>${name}</h3>
+      <div class="grid">${DOW.map(d => `<div class="dow">${d}</div>`).join('')}${cells.join('')}</div></div>`;
+  }).join('');
+}
+
+const readTrips = () => [...document.querySelectorAll('.trip')].map(row => {
+  const [a, b] = row.querySelectorAll('input');
+  return { start: a.value, end: b.value };
+});
+
+function save(year, trips) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, trips })); }
+  catch (e) { console.warn('Не удалось сохранить данные:', e); }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.trips)) return null;
+    return {
+      year: Number(data.year) || null,
+      trips: data.trips.filter(t => t && typeof t === 'object')
+        .map(t => ({ start: String(t.start || ''), end: String(t.end || '') })),
+    };
+  } catch (e) {
+    console.warn('Не удалось прочитать сохранённые данные:', e);
+    return null;
+  }
+}
+
+function update() {
+  const year = +document.getElementById('year').value;
+  const trips = readTrips();
+  const out = outsideDays(trips, year);
+  const total = daysInYear(year);
+
+  renderCalendar(year, out);
+  document.getElementById('inside').textContent = total - out.size;
+  document.getElementById('outside').textContent = out.size;
+  document.getElementById('bar').style.width = (out.size / total * 100) + '%';
+  document.getElementById('hint').hidden = trips.length > 0;
+
+  document.querySelectorAll('.trip').forEach(row => {
+    const [a, b] = row.querySelectorAll('input');
+    row.querySelector('.len').textContent = tripDays(a.value, b.value, year).size + ' дн.';
+  });
+
+  save(year, trips);
+}
+
+function addTrip(trip = { start: '', end: '' }) {
+  const year = document.getElementById('year').value;
+  const row = document.createElement('div');
+  row.className = 'trip';
+  row.innerHTML = `<input type="date" min="${year}-01-01" max="${year}-12-31" value="${trip.start}">
+    <span class="sep">–</span>
+    <input type="date" min="${year}-01-01" max="${year}-12-31" value="${trip.end}">
+    <span class="len"></span>
+    <button type="button" class="ghost" title="Удалить">✕</button>`;
+  row.addEventListener('input', update);
+  row.querySelector('button').addEventListener('click', () => { row.remove(); update(); });
+  document.getElementById('trips').append(row);
+}
+
+const saved = load();
+const nowYear = new Date().getUTCFullYear();
+const selected = saved?.year || nowYear;
+document.getElementById('year').innerHTML = Array.from(
+  { length: YEARS_AROUND * 2 + 1 },
+  (_, i) => nowYear - YEARS_AROUND + i
+).concat(saved?.year && Math.abs(saved.year - nowYear) > YEARS_AROUND ? [saved.year] : [])
+ .sort((a, b) => a - b)
+ .map(y => `<option${y === selected ? ' selected' : ''}>${y}</option>`).join('');
+
+// смена года: границы дат в строках обновляем, введённые даты не трогаем
+document.getElementById('year').addEventListener('change', e => {
+  const y = e.target.value;
+  document.querySelectorAll('.trip input').forEach(i => { i.min = `${y}-01-01`; i.max = `${y}-12-31`; });
+  update();
+});
+document.getElementById('add').addEventListener('click', () => { addTrip(); update(); });
+
+(saved?.trips || []).forEach(addTrip);
+update();
+
+// Проверка логики: index.html?test — результаты в консоли
+if (location.search.includes('test')) {
+  console.assert(tripDays('2024-03-01', '2024-03-10', 2024).size === 10, 'включительные границы');
+  console.assert(tripDays('2023-12-28', '2024-01-03', 2024).size === 3, 'обрезка по году');
+  console.assert(tripDays('2024-05-05', '2024-05-01', 2024).size === 0, 'конец раньше начала');
+  console.assert(daysInYear(2024) === 366 && daysInYear(2025) === 365, 'високосный год');
+  console.assert(outsideDays([{start:'2024-01-01',end:'2024-01-05'},{start:'2024-01-04',end:'2024-01-08'}], 2024).size === 8, 'пересечение поездок');
+  console.log('self-check done');
+}
+</script>
+</body>
+</html>
